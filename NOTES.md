@@ -14,14 +14,14 @@ on 27 Aug 2026. The GitHub Action is unaffected by local moves; it runs off the 
 ## How this actually runs
 
 The daily update comes from **GitHub Actions, not from the Mac.** `.github/workflows/main.yml`
-runs at `1 5 * * *` (05:01 UTC = 01:01 ET), renders `numerology.star` with pixlet, and pushes
-the webp to the device. The app defaults to `America/New_York`, so a 01:01 ET run gets the right
-date.
+runs **hourly at :17** (since 2 Dec 2026; was once a day at 05:01 UTC), renders `numerology.star`
+with pixlet, and pushes the webp to the device. The app uses `America/New_York`, so every run
+renders the current ET date. Extra runs are harmless; the first one GitHub lets through after
+midnight ET flips the clock.
 
-The workflow also pushes an empty **keepalive** commit on every run, before rendering. That is
-deliberate: GitHub disables scheduled workflows in repos with no commits for 60 days, and the
-keepalive stops that. Side effect worth knowing, the remote gains a commit a day, so a local clone
-goes stale fast. **Always `git fetch` before working locally**, or a push gets rejected.
+The **keepalive** empty commit lives in its own weekly workflow, `keepalive.yml` (Mondays). GitHub
+disables scheduled workflows in repos with no commits for 60 days. The remote still gains a commit
+a week, so **`git fetch` before working locally**.
 
 The Tidbyt keeps showing the last pushed image forever. Nothing on the device recalculates.
 No push means yesterday's number stays up.
@@ -44,18 +44,11 @@ The Action had run on time every day from 15 to 26 Aug, then GitHub sat on the 0
 and did not fire it until **16:10 UTC, over 11 hours late**. Nothing was broken. A manual
 `workflow_dispatch` at 13:27 UTC fixed the display; the delayed run landed on its own afterwards.
 
-Scheduled crons on free runners are best-effort and get queued behind load. Expect this again.
-The durable fix is to **run the schedule several times a day** rather than once. Every run renders
-whatever the current ET date is, so extra runs are self-correcting, idempotent, and cost about 12
-seconds each:
-
-```yaml
-schedule:
-  - cron: '1 5,8,11,14 * * *'   # 01:01, 04:01, 07:01, 10:01 ET
-```
-
-One caveat before doing that: each run also pushes a keepalive commit, so four runs a day means
-four commits a day. Move the keepalive to its own weekly workflow if the history gets noisy.
+Scheduled crons on free runners are best-effort and get queued behind load. 20 Nov to 1 Dec 2026
+the 05:01 UTC run started 8 to 18 hours late every day (1 Dec: 23:31 UTC), so the clock showed
+yesterday's numbers every morning. **Fixed 2 Dec 2026:** schedule moved to hourly at :17 and the
+keepalive split into its own weekly workflow. If GitHub ever delays every run in a night, the next
+step is an outside timer (e.g. cron-job.org) calling `workflow_dispatch` at 00:01 ET.
 
 **Dead launchd job.** `~/Library/LaunchAgents/com.numerology.tidbyt.plist` still exists and still
 fails with exit 127. Its `ProgramArguments` path was never updated when the folder moved, so the
